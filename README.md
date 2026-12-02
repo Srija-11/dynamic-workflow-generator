@@ -1,21 +1,20 @@
-
 # Dynamic Workflow Generator
 
-An AI-powered web application that transforms natural-language business process descriptions into structured, visual and editable workflows using Google Gemini.
+An AI-powered web application that converts natural-language business process descriptions into structured, visual and editable workflows using Google Gemini.
 
 ## Features
 
-- Natural-language workflow generation using Gemini AI.
-- Dynamic workflow visualization with colour-coded steps.
-- Automatic identification of step names, types, execution sequences and dependencies.
-- Six supported step types: Input, Approval, Notification, Decision, Action and End.
-- Conditional branching with labelled connections.
+- AI-powered workflow generation from natural-language descriptions.
+- Automatic identification of step names, types, sequences and dependencies.
+- Six step types: Input, Approval, Notification, Decision, Action and End.
+- Dynamic, colour-coded workflow visualization with conditional branching.
 - Add, edit, delete and reorder workflow steps.
-- AI-powered regeneration after user modifications.
-- Dynamic JSON representation and execution logic.
-- Workflow validation, finalization and JSON export.
-- Offline rule-based fallback.
-- Browser-based local storage.
+- Workflow regeneration with manual edit preservation.
+- Dynamic execution logic and JSON representation.
+- Dependency validation and circular dependency prevention.
+- Workflow finalization and JSON export.
+- Rule-based fallback when the LLM is unavailable.
+- Browser-based persistence using localStorage.
 
 ## Technology Stack
 
@@ -25,7 +24,7 @@ An AI-powered web application that transforms natural-language business process 
 | Backend | Node.js |
 | LLM | Google Gemini 3.5 Flash-Lite |
 | API | Gemini REST API |
-| Visualization | HTML Cards, SVG |
+| Visualization | HTML, SVG |
 | Data Format | JSON |
 | Storage | localStorage |
 
@@ -34,12 +33,20 @@ An AI-powered web application that transforms natural-language business process 
 ### Prerequisites
 
 - Node.js 20.12 or higher
+- Git
 - Modern web browser
-- Gemini API key for AI-powered generation
+- Gemini API key (optional for rule-based generation)
 
-No external npm dependencies or build steps are required.
+No external npm dependencies, database or build steps are required.
 
-### 1. Configure Environment Variables
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Srija-11/dynamic-workflow-generator.git
+cd dynamic-workflow-generator
+```
+
+### 2. Configure Environment Variables
 
 For Windows PowerShell:
 
@@ -53,7 +60,7 @@ For Linux or macOS:
 cp .env.example .env
 ```
 
-Configure the `.env` file:
+Open `.env` and configure:
 
 ```env
 GEMINI_API_KEY=your_api_key
@@ -61,20 +68,28 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 PORT=3000
 ```
 
-Obtain an API key from:
+Obtain a Gemini API key from:
 https://aistudio.google.com/apikey
 
-### 2. Start the Application
+### 3. Run the Project
+
+From the project root directory, execute:
 
 ```bash
 npm start
 ```
 
-### 3. Open in Browser
+The Node.js server serves both the frontend and backend. No separate frontend terminal is required.
+
+### 4. Open the Application
+
+Visit:
 
 http://localhost:3000
 
-Without an API key, the application operates using its built-in rule-based generator.
+Without an API key, the application uses its built-in rule-based generator.
+
+To stop the server, press `Ctrl + C`.
 
 ## Architecture
 
@@ -85,10 +100,10 @@ Natural Language Input
 Frontend Interface
          |
          v
-Node.js Backend (/api/generate)
+Node.js Backend
          |
          v
-Google Gemini API
+Gemini API / Rule-based Fallback
          |
          v
 Structured Workflow JSON
@@ -97,33 +112,37 @@ Structured Workflow JSON
 Normalization and Validation
          |
          v
-Dynamic Workflow Visualization
+Workflow Visualization and Execution Logic
          |
          v
-Edit / Add / Delete / Regenerate
-         |
-         v
-Finalize and Export JSON
+Edit / Regenerate / Finalize / Export
 ```
 
-The application automatically switches to the offline generator if the LLM API is unavailable.
+The workflow JSON acts as the single source of truth for the diagram, step editor and execution logic.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/generate` | Generate or regenerate a workflow |
+| GET | `/api/health` | Check server and LLM configuration status |
 
 ## How to Use
 
 1. Enter a business process description.
-2. Click Generate workflow.
-3. View the generated diagram and execution logic.
-4. Edit, add or remove steps using the Steps panel.
-5. Regenerate the workflow after modifications.
+2. Click **Generate workflow**.
+3. View the generated flowchart and execution logic.
+4. Edit, add, delete or reorder steps and modify dependencies.
+5. Click **Regenerate from edits**.
 6. Finalize and download the workflow as JSON.
 
 ## Example
 
-Input:
+**Input:**
 
-> An employee submits a leave request, the manager reviews it, HR updates the leave balance if approved, otherwise the employee receives a rejection notification.
+An employee submits a leave request, the manager reviews it, HR updates the leave balance if approved, otherwise the employee receives a rejection notification.
 
-Generated workflow:
+**Generated Workflow:**
 
 ```text
        Submit Leave Request
@@ -154,7 +173,7 @@ Generated workflow:
       "name": "Submit documents",
       "type": "Input",
       "actor": "Employee",
-      "description": "Collect required documents.",
+      "description": "Submit required documents.",
       "dependsOn": []
     },
     {
@@ -175,39 +194,10 @@ Generated workflow:
 }
 ```
 
-The workflow diagram, execution logic and editor are dynamically generated from the JSON structure.
-
-## Testing
-
-The following functionality was manually tested:
-
-| Test Case | Result |
-|---|---|
-| Employee onboarding workflow | Passed |
-| Customer complaint resolution | Passed |
-| Purchase approval workflow | Passed |
-| Custom leave approval workflow | Passed |
-| Gemini API integration | Passed |
-| All six step types | Passed |
-| Conditional branching visualization | Passed |
-| Execution sequence and dependencies | Passed |
-| Edit, add and delete steps | Passed |
-| AI-powered regeneration | Passed |
-| Finalization and JSON export | Passed |
-| Offline fallback | Passed |
-
-Run the automated test suite:
-
-```bash
-npm test
-```
-
-The suite contains 10 checks covering workflow generation, normalization, validation and layout.
-
 ## Project Structure
 
 ```text
-dynamic_workflow_generator/
+dynamic-workflow-generator/
 ├── public/
 │   ├── index.html
 │   ├── app.js
@@ -220,21 +210,37 @@ dynamic_workflow_generator/
 └── README.md
 ```
 
+## Testing
+
+Run the automated test suite:
+
+```bash
+npm test
+```
+
+The test suite covers workflow generation, normalization, validation and layout.
+
+Manual testing includes:
+
+- AI-powered workflow generation.
+- Employee onboarding, complaint resolution and purchase approval workflows.
+- Custom workflows and conditional branching.
+- Step editing and dependency modification.
+- Workflow regeneration and edit preservation.
+- Finalization and JSON export.
+- Rule-based fallback and localStorage persistence.
+
 ## Security
 
 - API credentials are stored in environment variables.
-- Sensitive credentials are excluded from version control.
-- External API requests are handled by the backend.
+- Sensitive files are excluded from version control.
+- Gemini API requests are handled by the backend.
 - No API keys are hard-coded in the application.
 
 ## Limitations
 
 - AI generation requires internet connectivity and available API quota.
-- Offline generation supports basic sequential and conditional workflows.
+- Rule-based generation has limited support for complex business processes.
 - Persistence is limited to browser localStorage.
-- The application models and visualizes workflows rather than executing business operations.
-- Tailwind CSS requires internet access for CDN-based styling.
-
-## Conclusion
-
-The Dynamic Workflow Generator simplifies business process modelling through AI-powered generation, interactive visualization, conditional branching and editable JSON-based workflows.
+- The application generates execution logic rather than executing actual business operations.
+- Tailwind CSS requires internet connectivity for CDN-based styling.
