@@ -68,11 +68,23 @@ function extractJson(text) {
 
 /** Natural-language understanding + workflow generation by the LLM. Swap this function to use another provider. */
 
+
 async function generateWithLLM(prompt, current) {
   const userContent = current
-    ? 'Instruction:\n' + (prompt || 'Keep the workflow as it is') +
-      '\n\nCURRENT_WORKFLOW:\n' +
-      JSON.stringify(core.toExport(current), null, 2)
+    ? `Regenerate the following edited workflow.
+
+STRICT REQUIREMENTS:
+- CURRENT_WORKFLOW is the authoritative source.
+- Preserve all existing step IDs.
+- Preserve all step names, types, actors and descriptions.
+- Preserve manually added steps.
+- Do not restore deleted steps.
+- Preserve existing dependencies and branch labels.
+- Do not introduce additional steps.
+- Return the complete workflow as valid JSON.
+
+CURRENT_WORKFLOW:
+${JSON.stringify(core.toExport(current), null, 2)}`
     : 'Business process description:\n' + prompt;
 
   const resp = await fetch(
@@ -92,7 +104,8 @@ async function generateWithLLM(prompt, current) {
           parts: [{ text: userContent }]
         }],
         generationConfig: {
-          responseMimeType: 'application/json'
+          responseMimeType: 'application/json',
+          temperature: 0.1
         }
       }),
       signal: AbortSignal.timeout(60000)
@@ -111,17 +124,35 @@ async function generateWithLLM(prompt, current) {
     .map(p => p.text || '')
     .join('');
 
-  const workflow = core.normalize(
+  let workflow = core.normalize(
     extractJson(text),
-    { chainIfNoDeps: true }
+    { chainIfNoDeps: !current }
   );
 
   if (!workflow.steps.length) {
     throw new Error('The model returned no steps');
   }
 
+  // Protect manual modifications during regeneration
+  if (current) {
+    const original = core.toExport(current);
+    const generatedSteps = new Map(
+      workflow.steps.map(step => [step.id, step])
+    );
+
+    workflow = core.normalize({
+      ...workflow,
+      title: original.title,
+      steps: original.steps.map(step => ({
+        ...(generatedSteps.get(step.id) || {}),
+        ...step
+      }))
+    }, { chainIfNoDeps: false });
+  }
+
   return workflow;
 }
+
 
 
 async function handleGenerate(req, res) {

@@ -63,15 +63,26 @@
     } catch (_) { /* storage unavailable - ignore */ }
   }
   function restore() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (saved && saved.wf && Array.isArray(saved.wf.steps)) {
-        $('prompt').value = saved.prompt || '';
-        state.wf = C.normalize(saved.wf);
-        state.finalized = Boolean(saved.finalized);
-      }
-    } catch (_) { /* ignore corrupt data */ }
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(STORE_KEY) || 'null'
+    );
+
+    if (
+      saved &&
+      saved.prompt &&
+      saved.prompt.trim() &&
+      saved.wf &&
+      Array.isArray(saved.wf.steps)
+    ) {
+      $('prompt').value = saved.prompt;
+      state.wf = C.normalize(saved.wf);
+      state.finalized = Boolean(saved.finalized);
+    }
+  } catch (_) {
+    // Ignore corrupt data
   }
+}
 
   /* ---------- state changes ---------- */
   // structural = steps/types/dependencies changed (re-normalise + redraw everything)
@@ -275,7 +286,8 @@
     fin.title = v.errors.length ? v.errors[0] : '';
     $('btnAdd').disabled = state.finalized;
     $('btnRegenerate').disabled = !has || state.busy;
-    $('btnGenerate').disabled = state.busy;
+    $('btnGenerate').disabled =
+    state.busy || !$('prompt').value.trim();
     $('btnGenerate').textContent = state.busy ? 'Generating…' : 'Generate workflow';
 
     const fb = $('finalBox');
@@ -431,7 +443,16 @@
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, current: mode === 'refine' ? state.wf : undefined }),
+          body: JSON.stringify({
+            prompt: mode === 'refine'
+              ? `Regenerate the workflow using the current edited JSON as the authoritative source.
+                Preserve all manually edited step names, types, actors, descriptions,
+                added steps, deleted steps and dependencies.
+                Do not restore deleted steps.
+                Only improve structural consistency and execution ordering.`
+              : prompt,
+            current: mode === 'refine' ? state.wf : undefined
+          }),
         });
         data = await res.json();
         if (!res.ok) {
@@ -512,7 +533,12 @@
     $('examples').append(...EXAMPLES.map((ex) =>
       h('button', {
         type: 'button', class: 'rounded-full border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-50',
-        onclick: () => { $('prompt').value = ex.text; persist(); $('prompt').focus(); },
+        onclick: () => {
+          $('prompt').value = ex.text;
+          renderStatus();
+          persist();
+          $('prompt').focus();
+        },
       }, ex.label)));
 
     $('btnGenerate').addEventListener('click', () => generate('new'));
@@ -521,7 +547,18 @@
     $('btnFinalize').addEventListener('click', finalize);
     $('btnCopy').addEventListener('click', copyJson);
     $('btnDownload').addEventListener('click', download);
-    $('prompt').addEventListener('input', persist);
+    $('prompt').addEventListener('input', () => {
+      if (!$('prompt').value.trim()) {
+        state.wf = { title: '', steps: [] };
+        state.selectedId = null;
+        state.finalized = false;
+        notice('');
+        renderAll();
+      }
+
+      renderStatus();
+      persist();
+    });
     $('prompt').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate('new'); });
     $('wfTitle').addEventListener('input', (e) => { state.wf.title = e.target.value; persist(); renderJson(); });
 
