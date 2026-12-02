@@ -1,0 +1,15 @@
+{
+  "name": "dynamic-workflow-generator",
+  "version": "1.0.0",
+  "description": "Describe a business process in plain English and get an editable, visual workflow (JSON-driven).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "license": "MIT",
+  "private": true
+}
